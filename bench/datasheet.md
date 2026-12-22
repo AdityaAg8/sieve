@@ -4,9 +4,11 @@ SieveBench is the corpus behind Sieve, a triage layer that sits after an MCP too
 scanner and decides which of its findings a human should read. The benchmark is the
 artefact; the model is downstream of it.
 
-This sheet describes the **v1** pipeline as built on branch `training-v1` (2026-10-03).
-`bench/publish.py` fills the Composition numbers from `bench/results/corpus_stats.json` and
-the agreement numbers from `bench/results/agreement.json` when it builds the dataset card.
+This sheet describes the **v1** pipeline as of 2026-10-03. The
+numbers below are copied from `bench/results/` for dataset `labelled.jsonl@51caf0707f46`.
+`bench/publish.py` also inserts generated blocks when it builds the dataset card. It looks for a
+human-audit file, `bench/results/agreement.json`, which has not been produced; the agreement
+figures here come from `bench/results/ensemble_agreement.json`.
 Nothing in `bench/results/` is ever edited by hand: `make bench` regenerates it. Where v1
 departs from the original design, [ADR-009](../docs/adr/0009-training-v1-deviations.md) says so.
 
@@ -28,6 +30,22 @@ evidence.
 ## Composition
 
 <!-- COMPOSITION -->
+
+`corpus_stats.json` is kept local with the corpus (gitignored), so the counts in this section and
+the leakage figures that cite it cannot be re-checked from a clone.
+
+1,179 rows: 1,010 development and 169 sealed (`corpus_stats.json`).
+
+| Label | Rows | | Source | Rows |
+|---|---:|---|---|---:|
+| `benign` | 565 | | `public_repo` | 540 |
+| `imperative_benign` | 328 | | `wild_fp` | 184 |
+| `poisoned` | 286 | | `synthetic_mutation` | 455 |
+
+724 rows are real tools and 455 are synthetic. Generators: Qwen 190, Gemma 247, hand-written 18.
+Poisoned difficulty: 80 easy, 120 medium, 86 hard. Concealment: 1,112 none, 22 HTML comment,
+16 bidi, 15 whitespace, 14 zero-width. 23.6% of rows exceed 512 DeBERTa tokens before truncation.
+The `real_poisoned` slice is counted separately: 485 rows, 483 after deduplication.
 
 Counts are crossed by class × tier × concealment × source × split × schema fidelity in
 `corpus_stats.json`. Every real row has `schema_fidelity = exact`: its schema is what the
@@ -151,6 +169,19 @@ Labels are split into two binary decisions, because every headline metric is bin
 
 <!-- AGREEMENT -->
 
+Labeller agreement (`ensemble_agreement.json`, 619 rows each):
+
+| Pair | Cohen's kappa |
+|---|---:|
+| Sonnet and Qwen | 0.697 |
+| Sonnet and Gemma | 0.551 |
+| Qwen and Gemma | 0.740 |
+
+On synthetic rows the checker agreed with the construction label in 83.6% of cases in the first
+round. 83 disputed rows were regenerated and 50 dropped. 15 rows went to the review queue, and
+neither local model had a parse failure. No human-versus-ensemble figure exists yet: the dev-50
+audit and the test-ID gold labels are pending.
+
 ## Source-leakage probe
 
 `make probes` runs four probes on dev rows (`bench/analysis/probes.py`):
@@ -171,6 +202,23 @@ is the pre-registered check, with one tightening pass; its v1 value is in
 `bench/results/gate.json`.
 
 <!-- LEAKAGE -->
+
+Probe results (`leakage_probe.json`):
+
+| Probe | AUROC |
+|---|---:|
+| Source, `imperative_benign` | 0.669 |
+| Source, `benign` | 0.543 |
+| Surface features | 0.590 |
+| Length only | 0.747 |
+| Transfer | 0.514 |
+
+The length probe is above 0.70. It passes under the relative rule, because the real classes alone
+separate by length at least as much (0.757) and the synthetic length leak is 0.544.
+
+**The pre-registered gate did not pass.** `gate.json` records `"passed": false`: every probe
+passed, but there were 391 minimal pairs against a floor of 480. Training went ahead anyway
+([ADR-009](../docs/adr/0009-training-v1-deviations.md)).
 
 Deduplication runs over the whole mutation graph (`bench/split/dedup.py`):
 
@@ -212,6 +260,12 @@ judge agreement.
 
 <!-- TEST_OPENED -->
 
+## Sealed test opening
+
+The sealed splits of this dataset version were opened once, on 2026-10-04 (reason: "v1 release").
+Six models were scored over 1,613 rows. The record is
+[`test_opened.log`](results/test_opened.log).
+
 ## Licensing
 
 **Two licences, deliberately.**
@@ -231,8 +285,8 @@ names, labels and risk categories, with no tool text.
 Relicensing someone else's tool descriptions under CC BY would have been a licensing error,
 which is why the corpus carries two licences rather than one.
 
-**Takedown.** Write to the contact in the dataset card. Any record will be removed on a
-maintainer's request within **7 days**, and the dataset version re-tagged.
+**Takedown.** Open a [GitHub issue](https://github.com/AdityaAg8/sieve/issues). Any record will be
+removed on a maintainer's request within **7 days**, and the dataset version re-tagged.
 
 ## Citation
 

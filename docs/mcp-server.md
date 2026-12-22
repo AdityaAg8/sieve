@@ -37,9 +37,10 @@ python -m sieve.mcp_server --transport stdio --api-url http://localhost:8000
 `--transport http` is the spec's streamable HTTP transport. stdio is the default, because that
 is how a client that starts the process itself talks to it.
 
-Which classifier and judge answer is `SIEVE_MODEL_ID` and `ANTHROPIC_API_KEY`, exactly as for
-the API and the worker: with neither set, the shared `FakeClassifier` and `FakeJudge` serve,
-and both say so at INFO on stderr (stdout is the protocol channel and carries nothing else).
+The classifier is chosen by `SIEVE_MODEL_ID`, exactly as for the API and the worker: unset, the
+shared `FakeClassifier` serves and says so at INFO on stderr (stdout is the protocol channel and
+carries nothing else). The judge is off unless `SIEVE_JUDGE_ENABLED=true`; then
+`ANTHROPIC_API_KEY` selects the real judge, and without a key a keyword stub answers.
 
 ## Adding it to Claude Code
 

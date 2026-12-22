@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:16
     environment: { POSTGRES_USER: sieve, POSTGRES_PASSWORD: sieve, POSTGRES_DB: sieve }
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U sieve"], interval: 5s, retries: 10 }
   api:
     build: { context: ., dockerfile: Dockerfile.api }
@@ -11,7 +11,7 @@ services:
     # variables (unlike pydantic's dotenv, which only fills unset fields), so without these
     # two lines a root .env could open either gate here; `environment:` beats `env_file:` (SC-1).
     environment: { DATABASE_URL: postgresql+psycopg://sieve:sieve@postgres:5432/sieve, WEB_ORIGIN: http://localhost:3000, SIEVE_ALLOW_REMOTE_MCP: "false", SIEVE_SANDBOXED: "0" }
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     depends_on: { postgres: { condition: service_healthy } }
   # Claims `scan` and `purge` jobs only. `scan.remote` is a job kind of its own, left on the
   # queue for `sandbox-worker` below -- this image cannot reach a remote server (SC-1), and a
@@ -42,5 +42,7 @@ services:
     volumes: ["./web:/web"]
     env_file: [{ path: .env, required: false }]
     command: ["sh", "-c", "npm ci && npm run dev"]
-    environment: { NEXT_PUBLIC_API_URL: http://localhost:8000 }
-    ports: ["3000:3000"]
+    # The browser reaches the API on the published port; the server renderer, inside this
+    # container, reaches it by service name. The scan id is the one `sieve.db.seed` inserts.
+    environment: { NEXT_PUBLIC_API_BASE: http://localhost:8000, API_INTERNAL_URL: http://api:8000, NEXT_PUBLIC_DEMO_SCAN_ID: 00000000-0000-0000-0000-000000005eed }
+    ports: ["127.0.0.1:3000:3000"]

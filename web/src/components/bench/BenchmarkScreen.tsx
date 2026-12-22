@@ -101,20 +101,14 @@ export function BenchmarkScreen() {
           <ul className="t-ui flex flex-wrap gap-x-6 gap-y-2">
             {footerDestinations.map((destination) => (
               <li key={destination.label}>
-                {destination.href ? (
-                  <a
-                    href={destination.href}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="u-interactive text-ink-1 hover:text-ink-0 border-line-2 inline-flex min-h-6 items-end border-b pb-0.5"
-                  >
-                    {destination.label}
-                  </a>
-                ) : (
-                  <span className="text-ink-3">
-                    {destination.label} <span className="text-ink-2">— not published yet</span>
-                  </span>
-                )}
+                <a
+                  href={destination.href}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="u-interactive text-ink-1 hover:text-ink-0 border-line-2 inline-flex min-h-6 items-end border-b pb-0.5"
+                >
+                  {destination.label}
+                </a>
               </li>
             ))}
           </ul>

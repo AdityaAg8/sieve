@@ -458,7 +458,7 @@ def test_the_four_numbers_are_one_per_line_in_order(results: Path, readme: Path)
     assert lines[3].startswith("**Real-attack benchmark (MCPTox)")
     assert "collected from the wild" not in lines[3]
     assert lines[4].startswith("*Development")
-    assert lines[5].startswith("**Pre-registered targets")
+    assert lines[5].startswith("**Design targets")
     for internal in ("M1", "M2", "M13", "D8", "D14", "ADR-", "PRD"):
         assert internal not in _block(readme.read_text(encoding="utf-8"))
     assert "make readme" in lines[-1] and "bench/results" in lines[-1]
@@ -819,5 +819,6 @@ def test_the_targets_line_says_met_or_missed_from_the_numbers() -> None:
     missed = rn._targets_line(holdout(0.35, 0.385, 0.18, 0.65), judge_deferred=True)
     assert "misses the target" in missed and "interval spans" in missed
     assert "judge is deferred to v1.1" in missed
+    assert "stricter" in missed and "PREREGISTRATION" not in missed
     met = rn._targets_line(holdout(0.15, 0.7, 0.5, 0.9), judge_deferred=False)
     assert "misses the target" not in met and "meets" in met and "deferred" not in met

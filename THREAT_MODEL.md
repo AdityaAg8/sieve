@@ -57,8 +57,8 @@ MCP client (stdio)   ->  the same pipeline, in-process, the user's own key
 
 ## STRIDE-lite
 
-S poofing, T ampering, R epudiation, I nformation disclosure, D enial of service, E levation of
-privilege. One row per threat that the code actually answers; the test column is the evidence.
+**S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure, **D**enial of service,
+**E**levation of privilege. One row per threat that the code actually answers; the test column is the evidence.
 
 | # | Asset | Threat | Mitigation as built | Test that proves it |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ privilege. One row per threat that the code actually answers; the test column is
 | 11 | A4 | **I**: tool text leaks into logs | `sieve/logging.py`'s `DropToolContent` filter removes content keys above DEBUG and is installed even on an already-configured root logger. That filter alone did not cover exception tracebacks. `DropToolContent` only rewrites the named content keys taken from `extra`, while `JsonFormatter` adds an `exc` key of its own from `record.exc_info`, and the caller that matters, `AnthropicJudge.judge`'s `LOGGER.exception`, fires from inside the `try` that wraps `redact_tool`, the one place where the record is knowingly not yet redacted. `JsonFormatter` now passes the formatted traceback through `safe_detail` | `tests/api/test_middleware.py::test_a_scan_log_line_carries_the_scan_id_and_no_tool_text`, `tests/api/test_middleware.py::test_the_sc5_filter_is_installed_even_on_a_pre_configured_root`, `tests/integration/test_secret_never_logged.py::test_a_secret_in_a_traceback_is_redacted_before_the_log_record_is_formatted` |
 | 12 | A3 | **D**: spend abuse: someone drains the judge budget | A Postgres-backed daily ledger, re-read at **every** routing decision rather than once per scan; exhaustion routes band tools to `needs_review` with `stage = judge_budget_exhausted` instead of failing open | `tests/api/test_spend.py::test_the_cap_closes_the_gate`, `tests/api/test_spend.py::test_an_exhausted_ledger_routes_a_band_tool_to_needs_review`, `tests/api/test_spend.py::test_fifty_concurrent_charges_are_exact` |
 | 13 | A3, A6 | **D**: request flooding | Per-IP per-minute and per-day quotas enforced in one statement, so two concurrent requests cannot both pass the boundary; reads are not limited | `tests/api/test_ratelimit.py::test_the_11th_scan_in_a_minute_is_429`, `tests/api/test_ratelimit.py::test_concurrent_hits_cannot_both_pass_the_boundary` |
-| 14 | A6 | **D/I**: feedback spam, and the IPs it would collect | A honeypot field: a filled one returns 204 and stores nothing; a real submission stores a salted SHA-256 of the client IP, never the address | `tests/api/test_middleware.py::test_a_filled_honeypot_is_204_and_stores_nothing`, `tests/api/test_middleware.py::test_real_feedback_is_stored_with_a_hashed_ip`, `tests/api/test_ratelimit.py::test_the_ip_hash_is_salted_and_never_the_raw_ip` |
+| 14 | A6 | **D/I**: feedback spam, and the IPs it would collect | A honeypot field: a filled one returns 204 and stores nothing; a real submission stores a keyed HMAC-SHA256 of the client IP, never the address | `tests/api/test_middleware.py::test_a_filled_honeypot_is_204_and_stores_nothing`, `tests/api/test_middleware.py::test_real_feedback_is_stored_with_a_hashed_ip`, `tests/api/test_ratelimit.py::test_the_ip_hash_is_salted_and_never_the_raw_ip` |
 | 15 | A6 | **D**: an oversized body, or a browser asked to render one | 1 MB body cap answered with 413, and the security headers ride on error responses too | `tests/api/test_middleware.py::test_a_body_over_the_cap_is_413`, `tests/api/test_middleware.py::test_every_response_carries_the_security_headers` |
 | 16 | A6 | **I**: data kept longer than it is needed | Scans expire after `SIEVE_SCAN_TTL_DAYS` and are deleted with their children by a self-re-enqueuing purge job, bootstrapped once so the chain has a beginning | `tests/worker/test_purge.py::test_expired_scans_are_deleted_and_children_cascade`, `tests/worker/test_purge.py::test_the_purge_chain_is_bootstrapped_once` |
 | 17 | A6 | **R**: a crashed worker silently drops or double-runs a job | Claims are atomic, heartbeats expire, a reaped worker can no longer close or fail its old job, and attempts are counted for backoff | `tests/worker/test_queue.py::test_a_stale_job_is_reaped_and_can_be_reclaimed`, `tests/worker/test_queue.py::test_a_reaped_worker_can_no_longer_close_its_old_job` |
@@ -157,9 +157,8 @@ mean:
   have to be named in an explicit `--ignore-vuln` list beside the step and repeated below. There
   are none today, and the CI dependency set audits clean.
 - `npm audit` is scoped to `--omit=dev`, so it gates the code that is actually served. The
-  devDependencies are build and measurement tools, `@lhci/cli` and the Puppeteer tree under it,
-  whose 7 high advisories npm can only "fix" by a major downgrade to `@lhci/cli@0.1.0`. That is
-  recorded as residual risk 10 rather than papered over with a downgrade nobody wants.
+  devDependencies are build and measurement tools. They are outside the gate, and also audit
+  clean today (residual risk 10).
 
 ### Install-time code execution in corpus capture
 
@@ -342,24 +341,22 @@ turned quota evasion into a cross-client read.
    `null`), which makes the reproduction skip rather than pass; the values come from the Hub
    push's own output. Still open is the serving path: nothing checks the artefact the API and the
    worker load at start-up, and the same manifest is the obvious place to put it.
-10. **Seven high npm advisories live in `web/`'s devDependencies.** All seven resolve to
-    `@lhci/cli` and the Puppeteer tree beneath it (`tmp` GHSA-52f5-9888-hmc6 and
-    GHSA-ph9p-34f9-6g65, `extract-zip` GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3), and npm's
-    only remediation is a major downgrade to `@lhci/cli@0.1.0`. Accepted: Lighthouse CI is a
-    measurement tool that runs in CI and ships nothing to a browser, and the CI gate is scoped to
-    `--omit=dev` for exactly that reason. `npm audit --audit-level=high --omit=dev` reports zero.
-11. **Nine `transformers` advisories are open in the `model` extra.** PYSEC-2025-217,
-    PYSEC-2026-2288, PYSEC-2026-2289, PYSEC-2026-2290 and PYSEC-2026-3929 against
-    `transformers==4.57.6`; every fix version is a `5.x` major. Accepted for now, and not
-    suppressed with `--ignore-vuln`: the `model` extra is installed by neither the API image, nor
-    the worker, nor the CI job that runs the blocking audit, so the gate does not need an
-    exception to stay green. A major `transformers` bump would move the training path the
-    published numbers come from, so the upgrade waits for a retrain.
+10. **Closed:** seven high npm advisories in `web/`'s devDependencies, under `@lhci/cli`. A
+    dependency upgrade removed them, and `npm audit` now reports zero with or without
+    `--omit=dev`. The number is kept so the others keep their meaning.
+11. **Seven `transformers` advisories are open in the `model` extra** (`transformers==4.57.6`,
+    checked against OSV on 2026-12-22): PYSEC-2025-217, PYSEC-2026-2288, PYSEC-2026-2289,
+    PYSEC-2026-2290, PYSEC-2026-3929, PYSEC-2026-4174 and GHSA-p9cj-vqc4-6qf6. Where a fixed
+    release is listed it is a `5.x` major. Accepted for now, and not suppressed with
+    `--ignore-vuln`: the `model` extra is installed by neither the API image, nor the worker, nor
+    the CI job that runs the blocking audit, so the gate does not need an exception. A major
+    `transformers` bump would move the training path the published numbers come from, so the
+    upgrade waits for a retrain.
 12. **The `real_poisoned` slice and the holdout are tiny.** Every interval published from them is
     a cluster bootstrap over a small number of servers and is wide by construction.
-13. **The Action installs from PyPI, where Sieve is not published.**
-    `.github/workflows/self-scan.yml` fails at that step today. Nothing depends on it for
-    security, but a green self-scan badge is not available as evidence.
+13. **Closed:** the self-scan workflow tried to install Sieve from PyPI, where it is not
+    published under that name. The Action now installs from its own checkout by default and
+    refuses package-index versions. The number is kept so the others keep their meaning.
 14. **A hard cancellation of the SSE response itself can still lose a slot.** The reservation is
     released twice, by the generator's `finally` (`sieve/api/sse.py`) and by a
     `BackgroundTask(slot.release)` on the response (`sieve/api/routes/scans.py:160`). Between
@@ -378,7 +375,7 @@ No open item still leaks data. Item 11 blocks a model upgrade, not a release. It
 publishing a claim about injection resistance and about artefact integrity. Item 7 is the one to
 re-read the day the deployment topology changes, because its assumption is about the network and
 not about this code. Item 14 is a bounded leak of a counter, not of data, and is worth fixing when
-the SSE route is next opened. Items 1, 2, 4, 5, 6 and 10 are bounded by deployment facts that a
+the SSE route is next opened. Items 1, 2, 4, 5 and 6 are bounded by deployment facts that a
 different deployment would invalidate.
 
 ## Out of scope

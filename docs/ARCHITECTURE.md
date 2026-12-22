@@ -6,7 +6,9 @@ How Sieve is put together and why. The [README](../README.md) says what it is.
 
 A scanner hands Sieve a list of MCP tool definitions it flagged; Sieve reads each one, decides
 whether it is really an attack, a legitimate instruction, or something a human must look at, and
-returns that verdict with the exact words it based it on.
+returns that verdict. Quoting the exact words behind it arrives with the LLM judge in v1.1.
+
+Codes such as PRD or SC in code comments refer to an internal spec that is not in this repository.
 
 ## 2. Why the problem is hard
 
@@ -158,7 +160,7 @@ app's client types cannot drift from the server.
 | `POST /api/v1/findings/{id}/feedback` | "I disagree" from a reviewer, rate-limited and anonymous |
 | `GET /api/v1/models` | Which artefact and thresholds this deployment is running |
 | `GET /api/v1/bench/summary` | The published benchmark figures |
-| `GET /healthz`, `/readyz` | Liveness, and readiness including the database and model |
+| `GET /api/v1/healthz`, `/api/v1/readyz` | Liveness, and readiness including the database and model |
 
 ## 7. How the model gets made
 
@@ -184,7 +186,7 @@ Three rules keep the numbers honest:
    `SIEVE_FINAL=1`, and the run appends a reason to a log. Splitting is grouped *by server*, so
    two tools from the same server can never land on both sides.
 3. **No number is typed by hand.** `make bench` regenerates every published figure offline by
-   replaying recorded judge outputs and re-reading committed prediction artefacts.
+   re-reading committed prediction artefacts.
    `bench/results/` is never hand-edited, and `make readme` is the only writer of the README's
    number block.
 
@@ -223,7 +225,8 @@ gate and the unpinned artefact digest.
   dependency audit, a model job for the slow training tests, a web job (lint, design-token gate,
   contrast gate, type check, build, bundle check), Playwright end-to-end against both a mocked
   and a live stack, and Lighthouse budgets. A weekly workflow re-runs the benchmark from a clean
-  clone and compares the regenerated rows byte for byte.
+  clone and compares the regenerated rows byte for byte. That reproduction is pending: it skips
+  today, because every entry in `bench/artefacts.json` is still null.
 - **Configuration** is one typed settings object (`sieve/config.py`) with an environment variable
   per field; `.env.example` lists them all.
 

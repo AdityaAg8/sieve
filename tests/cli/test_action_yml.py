@@ -20,7 +20,6 @@ import yaml
 ACTION_YML = Path(__file__).resolve().parents[2] / "action" / "action.yml"
 SELF_SCAN_YML = ACTION_YML.parents[1] / ".github" / "workflows" / "self-scan.yml"
 INPUT_REF = re.compile(r"\$\{\{\s*inputs\.([A-Za-z0-9_-]+)\s*\}\}")
-STEP_OUTPUT_REF = re.compile(r"\$\{\{\s*steps\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+)\s*\}\}")
 
 
 def _posix_bash() -> str:
@@ -65,33 +64,20 @@ def test_every_inputs_reference_is_declared() -> None:
     assert not undeclared, f"referenced but never declared: {sorted(undeclared)}"
 
 
-def test_every_steps_output_reference_resolves_to_a_declared_step_and_output() -> None:
-    doc = _load()
-    steps = doc["runs"]["steps"]
-    ids = {s["id"]: s for s in steps if "id" in s}
-    text = ACTION_YML.read_text(encoding="utf-8")
-    refs = STEP_OUTPUT_REF.findall(text)
-    assert refs, "no ${{ steps.*.outputs.* }} reference found -- the fixture may be stale"
-    for step_id, output_name in refs:
-        assert step_id in ids, f"referenced step id {step_id!r} is not declared"
-        script = ids[step_id].get("run", "")
-        assert re.search(rf"{re.escape(output_name)}=", script), (
-            f"step {step_id!r} never writes an output named {output_name!r} to $GITHUB_OUTPUT"
-        )
-
-
 def test_sieve_version_is_declared_with_a_default() -> None:
     # PRD §15.2: v2.0's bug, named explicitly -- `version` interpolated but never declared,
     # so every run installed `sieve==` with nothing after the `==`.
     doc = _load()
     assert "sieve-version" in doc["inputs"]
-    assert doc["inputs"]["sieve-version"]["default"] == "0.1.0"
+    assert doc["inputs"]["sieve-version"]["default"] == "local"
 
 
-def test_required_inputs_are_exactly_config() -> None:
+def test_no_input_is_required_so_tools_alone_is_enough() -> None:
     doc = _load()
-    required = {name for name, spec in doc["inputs"].items() if spec.get("required")}
-    assert required == {"config"}
+    assert not any(spec.get("required") for spec in doc["inputs"].values())
+    for step in doc["runs"]["steps"]:
+        if str(step.get("name", "")).startswith("Triage"):
+            assert "set `tools` or `config`" in step["run"]
 
 
 def test_every_run_step_declares_a_shell() -> None:
@@ -101,19 +87,11 @@ def test_every_run_step_declares_a_shell() -> None:
             assert step.get("shell"), f"step {step.get('name')!r} has `run` but no `shell`"
 
 
-def test_judge_flag_is_computed_once_and_reused() -> None:
-    """Fix round 1, Important 3: no duplicated JUDGE_FLAG block across the two triage steps."""
+def test_the_action_offers_no_judge_until_it_can_run_one() -> None:
+    """Every run is `--offline` and the judge extra is not installed, so an input would lie."""
     doc = _load()
-    triage_steps = [s for s in doc["runs"]["steps"] if str(s.get("name", "")).startswith("Triage")]
-    assert len(triage_steps) == 2
-    for step in triage_steps:
-        assert "JUDGE_INPUT" not in step["run"]  # resolved once, upstream, not duplicated here
-        # ...and reused from there. Through `env:` since fix round 2's C1: no `run:` body on this
-        # action interpolates an expression any more, step outputs included.
-        assert step["env"]["JUDGE_FLAG"] == "${{ steps.judge-flag.outputs.flag }}"
-        assert "$JUDGE_FLAG" in str(step["run"])
-    resolve_step = _step(doc, "Resolve judge flag")
-    assert resolve_step["env"]["JUDGE_INPUT"] == "${{ inputs.judge }}"
+    assert "judge" not in doc["inputs"]
+    assert "anthropic-api-key" not in doc["inputs"]
 
 
 def test_comment_step_only_runs_on_pull_request() -> None:
@@ -192,7 +170,9 @@ def test_self_scan_uses_local_so_it_passes_before_a_pypi_release() -> None:
     action_step = next(s for s in steps if s.get("uses") == "./action")
     assert action_step["with"]["sieve-version"] == "local"
     # `local` needs the repo already checked out.
-    checkout_index = next(i for i, s in enumerate(steps) if s.get("uses") == "actions/checkout@v4")
+    checkout_index = next(
+        i for i, s in enumerate(steps) if str(s.get("uses")).startswith("actions/checkout@")
+    )
     action_index = steps.index(action_step)
     assert checkout_index < action_index
 
@@ -200,42 +180,60 @@ def test_self_scan_uses_local_so_it_passes_before_a_pypi_release() -> None:
 # --- the install step's own branching logic, run for real against a fake `uv` -----------------
 
 
-def _run_install_step(sieve_version_input: str) -> str:
+def _run_install_step(sieve_version_input: str) -> tuple[int, str]:
     """Executes the real "Install sieve" step's script with `uv` stubbed to log its argv."""
     doc = _load()
     script = _step(doc, "Install sieve")["run"]
+    # The script runs in a subshell so that an early `exit` still reaches the `cat`: a refused
+    # value is checked for having called `uv` not at all, not merely for failing.
     wrapper = (
         'log="$(mktemp)"\n'
         'uv() { printf "%s" "$*" > "$log"; }\n'
-        "export -f uv\n"
-        f"{script}\n"
+        f"( {script}\n) >/dev/null\n"
+        "status=$?\n"
         'cat "$log"\n'
+        "exit $status\n"
     )
     # Windows carries per-drive pseudo env vars like "=C:" in os.environ; Git Bash chokes on an
     # env entry whose name starts with "=", so those are filtered out here.
     env = {k: v for k, v in os.environ.items() if not k.startswith("=")}
     env["SIEVE_VERSION_INPUT"] = sieve_version_input
+    env["ACTION_PATH"] = "/actions/sieve/main/action"
     result = subprocess.run(  # noqa: S603 - a fixed argv, the script under test, no shell
         [_posix_bash(), "-c", wrapper], env=env, capture_output=True, text=True, check=False
     )
-    assert result.returncode == 0, result.stderr
-    return result.stdout
+    return result.returncode, result.stdout
+
+
+FROM_CHECKOUT = "tool install --python 3.12 --from /actions/sieve/main/action/.. sieve"
 
 
 @pytest.mark.parametrize(
     ("sieve_version_input", "expected_uv_args"),
     [
-        ("0.1.0", "tool install sieve==0.1.0"),
-        ("1.2.3", "tool install sieve==1.2.3"),
-        ("local", "tool install --from . sieve"),
-        ("git+https://github.com/o/r@main", "tool install git+https://github.com/o/r@main"),
+        ("local", FROM_CHECKOUT),
+        ("", FROM_CHECKOUT),
         (
-            "git+https://github.com/o/r@1fadefa67b2",
-            "tool install git+https://github.com/o/r@1fadefa67b2",
+            "git+https://github.com/o/r@main",
+            "tool install --python 3.12 git+https://github.com/o/r@main",
         ),
     ],
 )
 def test_install_step_dispatches_on_sieve_version(
     sieve_version_input: str, expected_uv_args: str
 ) -> None:
-    assert _run_install_step(sieve_version_input) == expected_uv_args
+    assert _run_install_step(sieve_version_input) == (0, expected_uv_args)
+
+
+@pytest.mark.parametrize("value", ["0.1.0", "latest", "sieve", "sieve==0.1.0", ">=0", "."])
+def test_no_input_value_installs_sieve_from_pypi(value: str) -> None:
+    """The `sieve` name on PyPI belongs to an unrelated project: installing it would run a
+    stranger's code with the caller's token."""
+    returncode, uv_args = _run_install_step(value)
+    assert returncode != 0
+    assert uv_args == ""
+
+
+def test_install_step_resolves_the_action_path_through_env() -> None:
+    step = _step(_load(), "Install sieve")
+    assert step["env"]["ACTION_PATH"] == "${{ github.action_path }}"

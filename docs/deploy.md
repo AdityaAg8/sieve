@@ -52,6 +52,7 @@ fly secrets set --app sieve-sandbox \
   SIEVE_IP_HASH_SALT=<the-same-salt-as-sieve-api>
 ```
 
+The judge stays off unless `SIEVE_JUDGE_ENABLED=true` is also set, so the key is optional in v1.
 `ANTHROPIC_API_KEY` is not needed on `sieve-sandbox` (the judge only runs from the api/worker
 app's pipeline calls); it is listed here only so rotation instructions have one place to live.
 
@@ -60,15 +61,19 @@ app's pipeline calls); it is listed here only so rotation instructions have one 
 ```bash
 # Fixture model (no real artefact yet, or you deliberately want the fixture classifier):
 fly deploy --config fly.toml --image-label <git-sha-or-version>
-
-# Real, pinned model artefact -- the build args flow into Dockerfile.api's `artefact` stage,
-# which downloads it with huggingface_hub.snapshot_download and bakes it into the image, so the
-# running container makes zero network calls to load the model at cold start:
-fly deploy --config fly.toml \
-  --image-label <git-sha-or-version> \
-  --build-arg SIEVE_MODEL_ID=<you>/sieve-triage-deberta-v3-base \
-  --build-arg SIEVE_MODEL_REVISION=<sha>
 ```
+
+**The container image serves the fixture classifier only.** `Dockerfile.api` installs the `api`,
+`judge`, `cli` and `mcp` extras. None of them includes `onnxruntime` or `transformers`, which
+`sieve/model/infer.py` needs to load a real model. No model has been published to the Hub either.
+Serving a real model would take all of:
+
+- adding `onnxruntime` and `transformers` to the image (both are in the `model` extra, which also
+  pulls in `torch` and the open advisories in [THREAT_MODEL.md](../THREAT_MODEL.md) risk 11);
+- publishing an artefact and passing `SIEVE_MODEL_ID` and `SIEVE_MODEL_REVISION` as build args, so
+  the `artefact` stage downloads it into the image;
+- setting the same two variables under `[env]` in `fly.toml`, because build args do not reach the
+  running process.
 
 `--image-label` tags the built image with something a person can recognise later (a git commit
 hash or a version string) instead of Fly's default `deployment-<id>` tag. That makes
@@ -180,8 +185,8 @@ step is needed.
 
 `SIEVE_IP_HASH_SALT` is different: it must be set identically on `sieve-api` and
 `sieve-sandbox` (both hash the same client IPs against `SIEVE_DAILY_SCANS_PER_IP`), and rotating
-it is a **forward-only** change, `sieve/config.py`'s own comment notes the hash is
-`SHA-256(salt + client_ip)`, a fast digest, not a KDF, so a rotation does not re-hash history:
+it is a **forward-only** change. The hash is
+`HMAC-SHA256(key=SIEVE_IP_HASH_SALT, message=client_ip)`, so a rotation does not re-hash history:
 today's rate-limit ledger keyed on the old salt simply ages out under `SIEVE_SCAN_TTL_DAYS`
 rather than being reversible or re-derivable. Rotate it deliberately, not reflexively:
 
@@ -192,6 +197,50 @@ fly secrets set --app sieve-sandbox SIEVE_IP_HASH_SALT=<the-same-new-value>
 
 `DATABASE_URL` is rotated by Fly Postgres, not by hand: `fly postgres users` /
 `fly postgres attach --app <app> <cluster>` again after a password change re-injects it.
+
+## Environment variables
+
+API, workers and CLI. Defaults come from `sieve/config.py`, which also reads a local `.env`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `postgresql+psycopg://sieve:sieve@localhost:5432/sieve` | Postgres connection |
+| `ANTHROPIC_API_KEY` | unset | Key for the LLM judge. A key alone does not turn the judge on |
+| `WEB_ORIGIN` | `http://localhost:3000` | The one allowed CORS origin |
+| `SIEVE_JUDGE_MODEL` | `claude-haiku-4-5` | Judge model id |
+| `SIEVE_JUDGE_ENABLED` | `false` | Turns the judge on. Without an API key a keyword stub answers, so leave it off |
+| `SIEVE_JUDGE_MAX_CALLS_PER_SCAN` | `50` | Judge calls per scan |
+| `SIEVE_DAILY_JUDGE_BUDGET_USD` | `2.00` | Judge spend per day |
+| `SIEVE_DAILY_SCANS_PER_IP` | `20` | Scan quota per client |
+| `SIEVE_MODEL_ID` | `fixture` | `fixture`, a model directory or a Hub id |
+| `SIEVE_MODEL_REVISION` | unset | Hub revision |
+| `SIEVE_MODEL_CACHE` | `~/.cache/sieve` | Model download cache |
+| `SIEVE_USE_ONNX` | `true` | Prefer the ONNX graph |
+| `SIEVE_ALLOW_REMOTE_MCP` | `false` | First gate for remote MCP fetches |
+| `SIEVE_SANDBOXED` | unset | Second gate; `1` only in the sandbox worker |
+| `SIEVE_REMOTE_TIMEOUT_SECONDS` | `10` | Remote fetch deadline |
+| `SIEVE_MAX_TOOLS_PER_SCAN` | `500` | Tool cap per scan |
+| `SIEVE_SCAN_TTL_DAYS` | `7` | Scan retention |
+| `SIEVE_TRUST_PROXY` | `false` | Read the client IP from `X-Forwarded-For` |
+| `SIEVE_IP_HASH_SALT` | `change-me-per-deployment` | HMAC key for client IP hashes; set your own |
+| `SIEVE_LOG_LEVEL` | `INFO` | Log level |
+| `SIEVE_SNYK_MAX_INVOCATIONS` | `25` | Cap on Snyk scanner runs |
+| `SIEVE_VERDICT_FLUSH_MS` | `250` | Worker's verdict batch interval |
+| `SIEVE_OFFLINE` | unset | `1` makes the Cisco LLM adapter use cached output only |
+| `SNYK_TOKEN` | unset | Read by the Snyk scanner |
+| `HF_HUB_OFFLINE` | unset | `1` in `fly.toml`, so the Hub cache is not revalidated |
+| `PYTHONUTF8` | unset | `1` in the Fly configs |
+
+Web app (`web/`):
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_BASE` | API address the browser calls; empty means same origin |
+| `API_INTERNAL_URL` | API address server components call |
+| `NEXT_PUBLIC_DEMO_SCAN_ID` | Scan behind "Try the sample" |
+| `NEXT_PUBLIC_API_MOCK` | `1` builds against the mock API (tests only) |
+| `NEXT_PUBLIC_REPO_URL`, `NEXT_PUBLIC_WRITEUP_URL`, `NEXT_PUBLIC_DATASET_URL`, `NEXT_PUBLIC_MODEL_URL` | Footer and page links; unset shows "not published yet" |
+| `NEXT_DIST_DIR` | Build output directory, `.next` by default |
 
 ## Vercel (`web/`)
 

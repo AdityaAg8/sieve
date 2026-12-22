@@ -68,21 +68,14 @@ export function Footer() {
         <FooterColumn title="Artefacts">
           {footerDestinations.map((destination) => (
             <li key={destination.label}>
-              {destination.href ? (
-                <a
-                  href={destination.href}
-                  rel="noreferrer noopener"
-                  target="_blank"
-                  className="footer-link"
-                >
-                  {destination.label}
-                </a>
-              ) : (
-                <span className="t-ui text-ink-3 inline-flex min-h-6 items-center font-normal">
-                  {destination.label}
-                  <span className="text-ink-2">&nbsp;— not published yet</span>
-                </span>
-              )}
+              <a
+                href={destination.href}
+                rel="noreferrer noopener"
+                target="_blank"
+                className="footer-link"
+              >
+                {destination.label}
+              </a>
             </li>
           ))}
         </FooterColumn>

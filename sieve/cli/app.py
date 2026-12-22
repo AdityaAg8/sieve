@@ -147,7 +147,8 @@ def _run_locally(
     if threshold_override is not None:
         classifier = _apply_threshold_override(classifier, threshold_override)
 
-    judge = None if (no_judge or offline) else get_judge()
+    # Off by default (v1): only SIEVE_JUDGE_ENABLED asks for it, as on every other surface.
+    judge = get_judge() if settings.judge_enabled and not (no_judge or offline) else None
     deps = PipelineDeps(classifier=classifier, judge=judge, judge_enabled=judge is not None)
     return triage_many(
         records, findings_by_id, deps, judge_budget=settings.judge_max_calls_per_scan

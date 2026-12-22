@@ -7,8 +7,15 @@ terminal and a verdict from the browser cannot disagree.
 
 ```
 sieve triage tools.json
-sieve triage mcp.json --format sarif > findings.sarif
+sieve triage --config mcp.json --static --format sarif > findings.sarif
 ```
+
+`--config` needs `--static`: Sieve parses the file and never starts a server, so only tools
+declared in the config are triaged. To triage a server’s real tools, pass the JSON from a
+`tools/list` call as the input file.
+
+By default the CLI runs the `fixture` model, a keyword stand-in. Point `--model` (or
+`SIEVE_MODEL_ID`) at a trained artefact for real verdicts.
 
 ## Offline
 
@@ -16,17 +23,18 @@ sieve triage mcp.json --format sarif > findings.sarif
 sieve triage tools.json --offline
 ```
 
-`--offline` never makes a network call. The classifier runs from the local model artefact and
-band tools are reported as **needs review** with the stage recorded, rather than being escalated
-to a judge that is not reachable. This is the mode for air-gapped pipelines.
+`--offline` turns off the judge and the API. It allows one model download if the artefact is not
+cached yet, then blocks the network. Band tools are reported as **needs review** with the stage
+recorded. For an air-gapped pipeline, download the model first or pass a local directory.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Nothing confirmed |
-| `1` | At least one confirmed finding |
-| `2` | Sieve could not run — bad input, missing model artefact |
+| `0` | Nothing matched `--fail-on` (default `confirmed`) |
+| `1` | At least one finding matched `--fail-on` |
+| `2` | Bad input or options |
+| `3` | Model or network error, including a missing model artefact |
 
 A build that should fail only on confirmed findings checks for `1` and treats needs-review as
 information.

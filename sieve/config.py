@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     )
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     judge_model: str = "claude-haiku-4-5"
-    judge_enabled: bool = True
+    judge_enabled: bool = False
     judge_max_calls_per_scan: int = 50
     daily_judge_budget_usd: float = 2.00
     daily_scans_per_ip: int = 20

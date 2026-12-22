@@ -12,11 +12,13 @@ sends over the wire, or what a tool does when called.
 ## Where it is weakest
 
 - **Poisoned training samples are synthetic.** Real poisoned tools in the wild are rare, so the
-  poisoned class is largely generated, with a hand-authored fraction and a small real slice held
-  back for evaluation only. Numbers on the real slice are the ones to trust.
-- **The judge is an LLM.** It can be argued with by the text it is reading. The self-defence
-  suite is two-sided — it must not be talked out of a finding, and it must not be talked into one
-  — and the model card reports the result rather than claiming general injection resistance.
+  poisoned class in training and in the holdout is generated, with a hand-authored fraction. The
+  holdout has no real poisoned row. Its real rows measure false positives only. Recall on attacks
+  Sieve’s authors did not write comes from outside it, chiefly the MCPTox benchmark.
+- **The judge is off in v1.** It is coming in v1.1, so uncertain tools go to a person and no
+  verdict quotes evidence. The judge is an LLM and can be argued with by the text it is reading.
+  A two-sided injection suite is written for it but has never been run, so injection resistance
+  is a design goal, not a measured result.
 - **The benign/imperative-benign boundary is genuinely hard.** Two careful people do not always
   agree on it, which is why agreement is published three ways instead of once.
 

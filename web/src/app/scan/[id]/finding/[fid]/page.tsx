@@ -4,7 +4,7 @@ import { FindingPage } from "@/components/findings/FindingPage";
 
 export const metadata: Metadata = {
   title: "Finding — Sieve",
-  description: "One tool definition, the verdict, and the span Sieve read.",
+  description: "One tool definition, and the verdict, with the span the judge read when it is on.",
 };
 
 export default async function DeepLinkedFindingPage(

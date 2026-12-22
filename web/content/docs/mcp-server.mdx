@@ -7,8 +7,12 @@ pipeline as everything else.
 
 | Tool | Input | Output |
 | --- | --- | --- |
-| `triage_tool` | one tool definition | a verdict with evidence spans |
+| `triage_tool_definition` | one tool definition, optionally its sibling tool names | a verdict |
 | `scan_tools_list` | an array of tool definitions | a summary plus per-tool verdicts |
+| `explain_verdict` | a scan id and a finding id | the stored verdict, reasoning and evidence |
+
+`explain_verdict` reads findings from a Sieve API, so start the server with `--api-url`. Quoted
+evidence spans come from the LLM judge, which is coming in v1.1; with the judge off there are none.
 
 ## What it will not do
 

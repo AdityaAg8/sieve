@@ -402,13 +402,13 @@ def _operating_points_line(points_file: Any) -> str | None:
     )
 
 
-#: Pre-registered targets, as shares of real tools. The first is lower-is-better.
+#: Design targets, as shares of real tools. The first is lower-is-better.
 TARGET_REVIEW_SHARE = 0.20
 TARGET_FP_DISMISSED = 0.40
 
 
 def _targets_line(holdout: dict[str, Any], *, judge_deferred: bool) -> str:
-    """Met or missed for each pre-registered target, decided here from the numbers, not typed.
+    """Met or missed for each design target, decided here from the numbers, not typed.
 
     The review target was set for the full pipeline with the judge; Stage 1 alone is an upper
     bound on it, so with the judge deferred the line says the target assumed the judge and
@@ -418,8 +418,9 @@ def _targets_line(holdout: dict[str, Any], *, judge_deferred: bool) -> str:
     verdict = "meets" if review <= TARGET_REVIEW_SHARE else "misses"
     first = (
         f"pipeline false-positive rate at most {TARGET_REVIEW_SHARE:.0%} of real tools, counting "
-        f"every tool sent to review as flagged: Stage 1 alone flags {pct(review)}, so it "
-        f"{verdict} the target"
+        "every tool sent to review as flagged (stricter than the "
+        "[metric definition](docs/adr/0003-fpr-at-near-complete-recall.md), which counts only "
+        f"`confirmed`): Stage 1 alone flags {pct(review)}, so it {verdict} the target"
     )
     if judge_deferred:
         first += " (the target assumed the LLM judge, and the judge is deferred to v1.1)"
@@ -435,8 +436,7 @@ def _targets_line(holdout: dict[str, Any], *, judge_deferred: bool) -> str:
             f"dismisses {pct(point)} on real tools, so it {outcome} the target on the point "
             "estimate" + (", but the interval spans the target" if spans else "")
         )
-    head = "**Pre-registered targets** ([preregistration](bench/PREREGISTRATION.md)):"
-    return f"{head} {first}. {second[0].upper() + second[1:]}."
+    return f"**Design targets:** {first}. {second[0].upper() + second[1:]}."
 
 
 def _labels_line(label_audit: Any) -> str:

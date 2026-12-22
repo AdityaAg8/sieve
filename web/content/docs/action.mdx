@@ -3,16 +3,32 @@
 Add Sieve to a workflow so the build fails on confirmed findings and on nothing else.
 
 ```yaml
-- uses: aditya-tr-cyber/sieve-action@v1
-  with:
-    config: .mcp.json
-    fail-on: confirmed
-    sarif: sieve.sarif
+permissions:
+  contents: read
+  security-events: write # upload SARIF to code scanning
+  pull-requests: write # comment on the pull request
 
-- uses: github/codeql-action/upload-sarif@v3
-  with:
-    sarif_file: sieve.sarif
+jobs:
+  sieve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: AdityaAg8/sieve/action@main
+        with:
+          config: .mcp.json
+          tools: tools-list.json
+          fail-on: confirmed
+          upload-sarif: true
 ```
+
+The action installs Sieve from its own repository. It never starts your MCP server, so commit the
+JSON your client gets back from a `tools/list` call and pass it as `tools:`. With `config:` alone,
+only tools declared in the config file are triaged, and most configs declare none. Set `tools:`
+or `config:`; with both, `tools:` wins. The LLM judge is not part of the action yet.
+
+The action currently runs the `fixture` model, a keyword stand-in for wiring up and testing a
+workflow. It does not run the trained classifier, so do not treat a passing job as a security
+check.
 
 ## Choosing what fails the build
 
@@ -22,6 +38,8 @@ the failure mode this whole project exists to avoid.
 
 ## In code scanning
 
-Uploading the SARIF puts each finding on the line of the configuration file that declares the
-tool, with the predicted class, the probability, the stage and the model version attached as
-properties, and the scanner’s original verdict preserved.
+The action uploads the SARIF itself. Each finding carries the predicted class, the probability,
+the stage and the model version as properties, and the scanner’s original verdict is preserved.
+Set `upload-sarif: false` where code scanning is not available, such as a private repository
+without GitHub Advanced Security. Pull requests from forks get a read-only token, so also set
+`comment: false` and `upload-sarif: false` for them.

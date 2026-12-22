@@ -19,9 +19,7 @@ export function ConfusionMatrix({ matrix }: { matrix: Matrix | undefined }) {
         remove."
     >
       {!matrix ? (
-        <EmptyNote>
-          No matrix yet. It appears with the first <code className="t-mono">make bench</code>.
-        </EmptyNote>
+        <EmptyNote>Not published for v1: the committed results hold no confusion matrix.</EmptyNote>
       ) : (
         <TableWrap label="Confusion matrix table">
           <thead>

@@ -1,7 +1,5 @@
 # ADR-001: Three-class taxonomy
 
-<!-- pending: LABELLING_GUIDE.md -->
-
 ## Status
 
 Accepted, 2026-10-14.

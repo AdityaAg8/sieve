@@ -1,27 +1,28 @@
 /**
  * Outbound destinations.
  *
- * None of these are set by default: the dataset and the model cards are not published, and the
- * write-up is not written. (The repository itself is github.com/AdityaAg8/sieve.) Rather than ship a plausible-looking URL that 404s,
- * every one is read from a `NEXT_PUBLIC_*` variable and is `null` until a deployment sets it.
- * A `null` destination renders as plain text with "not published yet" beside it — the same
- * discipline the numbers get (PRD §14.2: no invented metrics).
+ * The repository is public, so the source, the datasheet and the model card template have real
+ * defaults. A `NEXT_PUBLIC_*` variable overrides each. Anything without a destination (the
+ * write-up, until one exists) is left out rather than shown as a placeholder.
  */
-export type Destination = { label: string; href: string | null };
+export type Destination = { label: string; href: string };
 
 const env = (value: string | undefined): string | null => (value && value.length > 0 ? value : null);
 
+const REPO = env(process.env.NEXT_PUBLIC_REPO_URL) ?? "https://github.com/AdityaAg8/sieve";
+
 export const links = {
-  repo: env(process.env.NEXT_PUBLIC_REPO_URL),
+  repo: REPO,
   writeup: env(process.env.NEXT_PUBLIC_WRITEUP_URL),
-  dataset: env(process.env.NEXT_PUBLIC_DATASET_URL),
-  models: env(process.env.NEXT_PUBLIC_MODEL_URL),
+  dataset: env(process.env.NEXT_PUBLIC_DATASET_URL) ?? `${REPO}/blob/main/bench/datasheet.md`,
+  models: env(process.env.NEXT_PUBLIC_MODEL_URL) ?? `${REPO}/blob/main/sieve/model/card.md`,
 } as const;
 
 export const footerDestinations: Destination[] = [
-  { label: "Write-up", href: links.writeup },
-  { label: "Dataset", href: links.dataset },
-  { label: "Model card", href: links.models },
+  { label: "Source code", href: links.repo },
+  ...(links.writeup ? [{ label: "Write-up", href: links.writeup }] : []),
+  { label: "Datasheet", href: links.dataset },
+  { label: "Model card template", href: links.models },
 ];
 
 /**

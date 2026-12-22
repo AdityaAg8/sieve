@@ -147,7 +147,7 @@ change.
   8e-5 is the ModernBERT authors' own fine-tuning rate. So all three ModernBERT profiles were
   re-swept at it.
   - The headline scored 0.716, 0.732 and 0.724 pooled OOF macro-F1.
-  - Row 15 (1,024 tokens, bs 8x2) scored 0.588, down from 0.551 at 3e-5. Its best epochs were
+  - Row 15 (1,024 tokens, bs 8x2) scored 0.588, up from 0.551 at 3e-5. Its best epochs were
     [1, 5, 1, 1, 8], so it is unstable at this rate. It is reported as measured, single seed, and
     was not re-tuned.
   The 3e-5 artefacts are kept, unpublished, under `models/_superseded_lr3e-5/`. DeBERTa was not

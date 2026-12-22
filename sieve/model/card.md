@@ -10,6 +10,11 @@ tags:
 
 # {{model_version}}
 
+> This card is built from a template, `sieve/model/card.md`. The repository copy is unfilled: the
+> names in double braces are slots that `python -m sieve.model.push` fills from `bench/results/`
+> and the trained model directory, which is not in the repository. Published numbers are in the
+> [README](https://github.com/AdityaAg8/sieve#results).
+
 Stage 1 of **Sieve**, a triage layer for MCP tool-poisoning scanner findings. It is a
 three-class encoder over a field-marked serialisation of an MCP tool definition
 (`benign` / `imperative_benign` / `poisoned`), calibrated so its `poisoned` probability can be

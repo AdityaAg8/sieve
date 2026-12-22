@@ -59,8 +59,9 @@ export function Hero() {
 
           <p className="t-lead text-ink-1 max-w-[52ch]">
             A scanner tells you what matched a pattern. Sieve reads every tool definition the way an
-            analyst would, states which class it thinks each one is, and shows you the span it read.
-            You keep the scanner&rsquo;s verdict beside ours, so you can disagree.
+            analyst would and states which class it thinks each one is. You keep the scanner&rsquo;s
+            verdict beside ours, so you can disagree. With the judge on, coming in v1.1, it also
+            shows you the span it read.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">

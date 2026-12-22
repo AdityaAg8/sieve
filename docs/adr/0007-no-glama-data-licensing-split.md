@@ -4,6 +4,9 @@
 
 Accepted, 2026-10-14.
 
+**Superseded in part:** licences come from each package's npm `license` field, not from GitHub's
+licence endpoint. See [the datasheet](../../bench/datasheet.md).
+
 ## Context
 
 SieveBench is a corpus of real tool definitions taken from other people's repositories. Two

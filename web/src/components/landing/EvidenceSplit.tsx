@@ -13,8 +13,8 @@ import { CLASS_LABEL, formatProbability } from "@/lib/verdict";
 
 const POINTS = [
   {
-    lead: "Every verdict quotes the span it read.",
-    sub: "Marked in the tool's own text, with the tool's own words. A judge that cannot quote does not get to decide.",
+    lead: "With the judge on, a verdict quotes the span it read.",
+    sub: "Coming in v1.1: marked in the tool's own text, with the tool's own words. In v1 the judge is off, so verdicts carry no quote.",
   },
   {
     lead: "The scanner's verdict stays beside Sieve's.",
@@ -41,7 +41,7 @@ export function EvidenceSplit() {
         <div className="split reverse">
           <Reveal direction="right" className="flex flex-col gap-6">
             <div className="flex flex-col gap-3">
-              <p className="eyebrow-rail with-mark">Evidence · every verdict</p>
+              <p className="eyebrow-rail with-mark">Evidence · judge on, v1.1</p>
               <h2 id="evidence-heading" className="t-h2 text-ink-0 max-w-[20ch]">
                 A verdict you can check, not one you have to trust.
               </h2>

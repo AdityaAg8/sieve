@@ -1,6 +1,20 @@
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
+/**
+ * `next dev` beside `make serve` needs no variables: the API is on its own port and the sample
+ * scan is the one `sieve.db.seed` inserts. Builds and the mocked (MSW) dev server are untouched,
+ * and anything set in the environment wins.
+ */
+const localApiDefaults: Record<string, string> =
+  process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_API_MOCK !== "1"
+    ? {
+        NEXT_PUBLIC_API_BASE: process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000",
+        NEXT_PUBLIC_DEMO_SCAN_ID:
+          process.env.NEXT_PUBLIC_DEMO_SCAN_ID ?? "00000000-0000-0000-0000-000000005eed",
+      }
+    : {};
+
 const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx", "mdx"],
   /**
@@ -19,6 +33,7 @@ const nextConfig: NextConfig = {
     "/*": ["src/styles/tokens.css"],
   },
   env: {
+    ...localApiDefaults,
     /**
      * Off. The app talks to the real API (lane L9); MSW is a test dependency now, kept for the
      * unit suite and for the mocked E2E project, and `scripts/check-no-msw.mjs` proves it is

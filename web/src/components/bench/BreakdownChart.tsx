@@ -4,7 +4,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -131,16 +130,8 @@ export function BreakdownChart({
                   wrapperStyle={{ color: "var(--ink-2)", fontSize: 12, paddingTop: 8 }}
                   iconType="square"
                 />
-                <Bar dataKey="recall" name="Sieve recall" radius={[4, 4, 0, 0]}>
-                  {data.map((row) => (
-                    <Cell key={row.bucket} fill="var(--red-0)" />
-                  ))}
-                </Bar>
-                <Bar dataKey="fpr" name="False-positive rate" radius={[4, 4, 0, 0]}>
-                  {data.map((row) => (
-                    <Cell key={row.bucket} fill="var(--ink-2)" />
-                  ))}
-                </Bar>
+                <Bar dataKey="recall" name="Sieve recall" fill="var(--red-0)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="fpr" name="False-positive rate" fill="var(--ink-2)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

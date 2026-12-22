@@ -50,7 +50,7 @@ make schemas  # rewrites schemas/openapi.json and web/src/lib/api-types.ts
 make serve                # the API, reloading on change
 cd web && npm run dev     # the web app on http://localhost:3000
 make up                   # the whole stack in Docker, with a seeded sample scan
-sieve triage tools.json   # the CLI
+uv run sieve triage tools.json   # the CLI
 ```
 
 `make help` lists every target with one line each.

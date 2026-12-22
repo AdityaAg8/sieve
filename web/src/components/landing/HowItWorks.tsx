@@ -19,7 +19,7 @@ const STAGES = [
   {
     n: "3",
     title: "Judge",
-    body: "Only tools that land between the thresholds reach the LLM judge, which must quote the span it relied on. Everything else is decided by the encoder alone — which is why most scans cost nothing.",
+    body: "Coming in v1.1: tools that land between the thresholds reach the LLM judge, which must quote the span it relied on. In v1 the judge is off and they are reported as needs review. Everything else is decided by the encoder alone.",
   },
 ] as const;
 
