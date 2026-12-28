@@ -34,6 +34,7 @@ from sieve.model.data import (
     load_corpus,
     load_scanner_findings,
 )
+from sieve.model.device import best_device
 from sieve.model.thresholds import TWO_CLASS_LABELS
 from sieve.model.tokenizer_guard import TOKENIZER_NOTE
 from sieve.model.version import dirty_paths, git_sha, require_clean_tree
@@ -403,7 +404,6 @@ def training_arguments(
     config: TrainConfig, checkpoints: Path, *, has_early: bool, **overrides: Any
 ) -> Any:
     """The Trainer settings for one run. `overrides` exist for tests only."""
-    import torch
     from transformers import TrainingArguments
 
     settings: dict[str, Any] = {
@@ -439,7 +439,7 @@ def training_arguments(
         # model's forward does not take BEFORE the sampler is built, so the sampler would never
         # see one; `LengthGroupedSampler` then measures `input_ids` itself, the same numbers.
         "group_by_length": True,
-        "use_cpu": not torch.cuda.is_available(),
+        "use_cpu": best_device() == "cpu",
         "report_to": [],
         "disable_tqdm": True,
         "logging_strategy": "epoch",

@@ -2,9 +2,15 @@ ifeq ($(OS),Windows_NT)
 SHELL := C:/Program Files/Git/usr/bin/bash.exe
 endif
 
-.PHONY: help setup lint test e2e schemas up down serve baseline train train-all best-epoch calibrate bench eval-final readme corpus corpus-stats plan-evidence label-dev-audit label-test-id model-dir sweep gpu-bench probes tfidf-ood gate review-queue pairs dedup-cross select export push reproduce-check latency-http
+.PHONY: help setup dev build lint test e2e schemas up down serve baseline train train-all best-epoch calibrate bench eval-final readme corpus corpus-stats plan-evidence label-dev-audit label-test-id model-dir sweep gpu-bench probes tfidf-ood gate review-queue pairs dedup-cross select export push reproduce-check latency-http
 
 .DEFAULT_GOAL := help
+
+ifneq ($(OS),Windows_NT)
+# macOS: find Homebrew tools. An explicit SHELL makes the old system make honour this PATH.
+SHELL := /bin/bash
+export PATH := /opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:$(PATH)
+endif
 
 help: ## list every target with its one-line purpose
 	@grep -hE '^[a-z][a-z0-9_-]*:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z0-9_-]+):[^#]*## (.*)$$/  \1	\2/' | sort
@@ -110,6 +116,12 @@ up:  ## docker compose up -d --build and seed the sample scan
 
 down:  ## docker compose down
 	docker compose down -v
+
+dev:  ## run the web app with mock data on http://localhost:3000
+	cd web && npm run dev
+
+build:  ## production build of the web app
+	cd web && npm run build
 
 serve:  ## run the API locally (python -m sieve.api, --reload)
 	uv run python -m sieve.api --reload

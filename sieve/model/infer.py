@@ -19,6 +19,7 @@ import numpy.typing as npt
 
 from sieve.config import settings
 from sieve.model import thresholds as th
+from sieve.model.device import best_device
 from sieve.model.export import FP32_ONNX, INT8_ONNX
 from sieve.protocols import FAKE_POISON_WORDS, Classifier, FakeClassifier, Thresholds
 from sieve.types import LABELS, Label
@@ -175,7 +176,7 @@ class TorchClassifier:
         self._tokenizer: Any = AutoTokenizer.from_pretrained(  # type: ignore[no-untyped-call]
             str(self.model_dir)
         )
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = best_device()
         self._model = (
             AutoModelForSequenceClassification.from_pretrained(str(self.model_dir))
             .to(self.device)

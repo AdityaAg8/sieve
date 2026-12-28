@@ -347,3 +347,35 @@ Hugging Face Hub yet.
 ## License
 
 [MIT](LICENSE)
+
+## macOS
+
+Tested on Windows only so far; not yet run on a Mac.
+
+**Needs:** Apple Silicon Mac, [Homebrew](https://brew.sh) and the command line tools (`xcode-select --install`). `make setup` installs uv, node@24, docker-desktop.
+
+```bash
+make setup   # once: uv sync and npm ci
+make dev     # web app with mock data, http://localhost:3000/
+make serve   # API on http://localhost:8000/
+make up      # full stack in Docker (start Docker Desktop first)
+make test
+make build
+```
+
+**Launchers.** Double-click **`Open Sieve.command`** and **`Stop Sieve.command`**.
+
+**Keys.** In Terminal: `Ctrl+C` stops a running server, `Cmd+T` new tab, `Cmd+K` clear, `Cmd+W` close. In the browser: `Cmd+R` reload.
+
+**Apple GPU.** PyTorch training and inference use CUDA, then Apple MPS, then the CPU. ONNX serving runs on the CPU. The GPU benchmark targets need CUDA.
+
+**Environment variables:** see `.env.example`; `SIEVE_MODEL_ID` defaults to `fixture`.
+
+**Troubleshooting.**
+
+- "Cannot be opened" on a `.command` file (a downloaded ZIP, not a git clone): System Settings, Privacy & Security, Open Anyway.
+- `command not found` for node or python: use the `make` targets; they set the path to the Homebrew versions.
+- `make up` fails: open Docker Desktop once and accept its terms.
+- An MPS operator error during training: set `PYTORCH_ENABLE_MPS_FALLBACK=1`.
+
+**Both systems.** Every change must work on Windows and macOS: use LF line endings (CRLF only for `.bat`), match file name case exactly, build paths with the language's path helpers, never hardcode drive or home paths, and give every launcher or shell script a partner for the other system.
